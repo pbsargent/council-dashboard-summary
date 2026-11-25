@@ -58,6 +58,16 @@ class Links(unittest.TestCase):
         self.write([ROW])
         with self.assertRaisesRegex(ValueError, 'same-day'): read_source(self.path, '2000-01-01')
 
+    def test_deadline_exhaustion_acknowledges_100_unresolved_without_blocking(self):
+        units=[dict(unit_id=i,name=f'Pack {i}',unit_type='Pack',number=i,district='North Shore')for i in range(1,101)]
+        self.write([dict(ROW,unitid=str(i),unitname=f'Pack {i}')for i in range(1,101)])
+        def never_called(row):raise AssertionError('No network after deadline')
+        summary,audit=enrich(units,self.path,self.today,never_called,expected_ids=set(range(1,101)),budget_seconds=0)
+        self.assertEqual(summary['unresolved_matched'],100)
+        self.assertTrue(all(row['beascout_url']is None for row in units))
+        self.assertEqual(len(audit),100)
+        self.assertTrue(all('deadline' in row['result'].lower()for row in audit))
+
     def test_private_fields_are_not_passed_to_resolver(self):
         self.write([dict(ROW, private_contact='Do not publish')])
         seen = []

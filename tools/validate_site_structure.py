@@ -1473,7 +1473,7 @@ def main() -> int:
                 errors.append(f"Renewal Outreach by Movo must preserve the full accessible logo heading: {required}")
         for required in (
             'id="performance-title"', 'id="performance-kpis"', 'id="performance-cohort"',
-            "Movo renewal audience", "Council-wide", "movo-performance.js?v=20261123-movofile",
+            "Movo renewal audience", "Council-wide", "Renewals Sheet — outreach follow-up", "movo-renewals.js?v=20261125-dual-source", "movo-performance.js?v=20261125-dual-source",
             "renewal-outreach.css?v=20261115-kpis-1", "data/movo-performance-latest.js?v=",
         ):
             if required not in outreach_html:
@@ -1494,7 +1494,7 @@ def main() -> int:
     except (OSError, ET.ParseError) as error:
         errors.append(f'Movo full-logo validation failed: {error}')
 
-    for name in ("movo-performance.js", "tools/build_movo_performance.py", "renewal-outreach.js", "renewal-outreach.css", "movo-council-due.js", "tools/build_movo_council_due.py", "tools/build_renewal_outreach.py", "tools/movo_verification.py", "tools/test_renewal_outreach.py", "tools/test_renewal_outreach_page.js"):
+    for name in ("movo-performance.js", "movo-renewals.js", "tools/build_movo_renewals.py", "tools/build_movo_performance.py", "renewal-outreach.js", "renewal-outreach.css", "movo-council-due.js", "tools/build_movo_council_due.py", "tools/build_renewal_outreach.py", "tools/movo_verification.py", "tools/test_renewal_outreach.py", "tools/test_renewal_outreach_page.js"):
         if not (root / name).is_file():
             errors.append(f"Missing Renewal Outreach asset: {name}")
     if 'renewal-outreach.html' not in (root / 'index.html').read_text() or 'renewalOutreachGuide' not in (root / 'help.html').read_text():

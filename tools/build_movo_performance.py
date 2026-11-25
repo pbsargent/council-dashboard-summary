@@ -1,14 +1,7 @@
-"""Reconcile Tracker's Performance workbook before generating public aggregates.
+"""Validate Performance page or posted-file aggregates without inventing missing data.
 
-DRAFT 2026-11-23 (Scout, for Peter's review; NOT INSTALLED). Versioned copy of
-build_movo_performance.py (SHA-256
-358bfc88f52704f0c946e6dd818ff07a4f209fc6f2a7cc212c3bacabceaa729b, unchanged).
-It also accepts Tracker's WORKBOOK MODE: FILE workbook (built from Movo's daily
-extended performance xlsx, files-primary-procedure-2026-11-23-r2.md section 4a).
-Page-sourced workbooks are validated by the original rules and produce
-byte-identical assets. A value the source does not print is "not stated"; a
-check that depends on it is "not checkable" and is listed in the asset, never
-silently passed or failed. Real mismatches between stated values still fail.
+Both dated posted filenames are accepted; source clocks and stated-count guards
+remain exact. Supplemental Renewals Sheet data is a separately validated model.
 """
 import argparse
 from datetime import date, datetime, timedelta
@@ -26,7 +19,7 @@ PAGE_WINDOW = r"(\d{1,2}:\d{2})[–-](\d{1,2}:\d{2}) ([AP]M) (CST|CDT)"
 # r2 4a About r4 / r6 wording (Tracker): the source names the posted file and its
 # post clock; the window is the earliest-latest tab Data-as-of plus the post clock.
 FILE_SOURCE = (r"Movo daily performance file \(Ask Movo thread\): "
-               r"(Capitol_Area_Council_Movo_performance_(\d{4}-\d{2}-\d{2})_extended\.xlsx), "
+               r"(Capitol_Area_Council_Movo_performance_(\d{4}-\d{2}-\d{2})(?:_extended)?\.xlsx), "
                r"posted (\d{1,2}:\d{2}) ([AP]M) (CST|CDT)")
 FILE_WINDOW = (r"MOVO FILE data as of (\d{1,2}:\d{2})(?: ([AP]M))?(?:[–-](\d{1,2}:\d{2}))? ([AP]M) (CST|CDT); "
                r"posted (\d{1,2}:\d{2}) ([AP]M) (CST|CDT)")
@@ -348,6 +341,14 @@ def validate_asset_text(text):
         require(sum_counts([row[key] for row in cohorts[:2]]) == tuple(cohorts[2][key]),
                 f"Published combined {key} disagrees")
 
+    if 'renewals_sheet' in payload:
+        from build_movo_renewals import validate
+        validate(payload['renewals_sheet'])
+    if 'source_status' in payload:
+        status = payload['source_status']
+        require(set(status)=={'performance','renewals_sheet'} and status['performance'] in ('fresh','carried-forward')
+                and status['renewals_sheet'] in ('fresh','carried-forward','unavailable'), 'Invalid source carry status')
+        require((status['renewals_sheet']=='unavailable') == ('renewals_sheet' not in payload), 'Renewals availability mismatch')
     return payload
 
 

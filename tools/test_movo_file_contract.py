@@ -144,6 +144,18 @@ class PerformanceFileTests(unittest.TestCase):
             if case == 'count': tables['Districts'][1][2] += 1
             with self.subTest(case=case), self.assertRaises(ValueError): self.build(tables)
 
+    def test_either_filename_preserves_date_and_post_guards(self):
+        for suffix in ('_extended', ''):
+            tables=self.fixture(True)
+            tables['About'][3][1]=tables['About'][3][1].replace('_extended.xlsx', suffix+'.xlsx')
+            self.assertEqual(self.build(tables)['source_kind'],'movo_file')
+            tables['About'][3][1]=tables['About'][3][1].replace('2026-11-23','2026-11-22')
+            with self.assertRaisesRegex(ValueError,'name date'):self.build(tables)
+
+    def test_trailing_capture_notes_still_refuse(self):
+        tables=self.fixture(True);tables['About'][4][1]+='; note moved elsewhere'
+        with self.assertRaisesRegex(ValueError,'observation window'):self.build(tables)
+
     def test_approved_previous_day_history_is_explicit_but_older_refuses(self):
         tables = self.fixture(True)
         tables['Daily history'][2] = ['2026-11-22', 8, .1, 1, 0, 0, '', None, '2026-11-22', 39, 0, 0, 0, 0, '']
