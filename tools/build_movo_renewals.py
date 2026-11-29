@@ -30,6 +30,9 @@ def total_due(rows, today):
         for value in (row[2],row[3],row[5],row[6],row[7]):
             if value is None or (isinstance(value,str) and value.strip().lower() in ('','not stated')):values.append(None)
             else:
+                # Sheets can preserve a printed whole count as numeric text.
+                if isinstance(value, str) and re.fullmatch(r'0|[1-9]\d*', value):
+                    value = int(value)
                 require(type(value) is int and value>=0, 'Invalid Total due count'); values.append(value)
         due,renewed,audience,outside,said_no=values
         require(due is not None and renewed is not None and renewed<=due, 'Missing Total due population')

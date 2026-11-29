@@ -18,6 +18,15 @@ class RenewalsTests(unittest.TestCase):
         data=source();data['tabs']['Total due'][1][7]=None
         rows=reader.total_due(data['tabs']['Total due'],DAY)
         self.assertIsNone(rows[0]['said_no']);self.assertEqual(rows[2]['due'],15)
+    def test_whole_count_text_is_exact_but_other_text_refuses(self):
+        rows=source()['tabs']['Total due']
+        for row in rows[1:]:
+            for i in (2,3,5,6,7):row[i]=str(row[i])
+        self.assertEqual(reader.total_due(rows,DAY)[0]['due'],10)
+        for bad in ('10.1','-1','1e1','private',True):
+            trial=deepcopy(rows);trial[1][2]=bad
+            with self.subTest(bad=bad),self.assertRaises(ValueError):reader.total_due(trial,DAY)
+
     def test_missing_stale_and_contradictory_total_due_refuse(self):
         for kind in ('missing','stale','combined','rate','private'):
             data=source()['tabs']['Total due']

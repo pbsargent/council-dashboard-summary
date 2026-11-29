@@ -69,7 +69,7 @@ class FileContractTests(unittest.TestCase):
         posted, binding, observation = self.binding_fixture()
         self.assertEqual(verifier.validate_file_raw(json.dumps(binding), observation, posted), binding)
         for key, value in [('sha256', '0' * 64), ('bytes', len(posted) + 1),
-                           ('filename', 'wrong.xlsx'), ('posted_at', '2026-11-23T05:59:00-06:00')]:
+                           ('filename', 'wrong.xlsx'), ('posted_at', '2026-11-22T06:02:00-06:00')]:
             bad = dict(binding, **{key: value})
             with self.subTest(key=key), self.assertRaises(ValueError):
                 verifier.validate_file_raw(json.dumps(bad), observation, posted)
@@ -77,6 +77,14 @@ class FileContractTests(unittest.TestCase):
         bad = verifier.file_binding(other, binding['filename'], binding['posted_at'], binding['data_as_of'])
         with self.assertRaisesRegex(ValueError, 'source tabs'):
             verifier.validate_file_raw(json.dumps(bad), observation, other)
+
+    def test_listing_and_data_clocks_remain_independent(self):
+        posted, binding, observation = self.binding_fixture()
+        binding['posted_at'] = '2026-11-23T05:59:00-06:00'
+        self.assertEqual(verifier.validate_file_raw(json.dumps(binding), observation, posted), binding)
+        bad = dict(binding, data_as_of='2026-11-24T06:00:00-06:00')
+        with self.assertRaisesRegex(ValueError, 'post date'):
+            verifier.validate_file_raw(json.dumps(bad), dict(observation, captured_at=bad['data_as_of']), posted)
 
     def test_unknown_source_type_is_not_a_fallback(self):
         with self.assertRaisesRegex(ValueError, 'source type'):
@@ -151,6 +159,15 @@ class PerformanceFileTests(unittest.TestCase):
             self.assertEqual(self.build(tables)['source_kind'],'movo_file')
             tables['About'][3][1]=tables['About'][3][1].replace('2026-11-23','2026-11-22')
             with self.assertRaisesRegex(ValueError,'name date'):self.build(tables)
+
+    def test_listing_can_precede_data_without_restamping(self):
+        tables=self.fixture(True)
+        for row in tables['About']:
+            if row[0] in ('Source','Capture window (CST)'):
+                row[1]=row[1].replace('posted 6:05 AM CST','posted 6:01 AM CST')
+        result=self.build(tables)
+        self.assertEqual(result['posted_at'], '2026-11-23T06:01:00-06:00')
+        self.assertEqual(result['observed_end'], '2026-11-23T06:02:00-06:00')
 
     def test_trailing_capture_notes_still_refuse(self):
         tables=self.fixture(True);tables['About'][4][1]+='; note moved elsewhere'

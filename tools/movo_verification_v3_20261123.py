@@ -170,7 +170,10 @@ def validate_file_raw(raw, observation, posted):
     posted_at, data_as_of = stamp(binding['posted_at']), stamp(binding['data_as_of'])
     require(posted_at.astimezone(CENTRAL).date().isoformat() == match.group(1), 'Movo file name date differs from its post date')
     require(binding['data_as_of'] == observation['captured_at'] and observation['data_through'] is None, 'Movo file clocks differ from observation')
-    require(data_as_of <= posted_at, 'Movo file data-as-of is after its post time')
+    # The portal listing clock and the workbook data clock are independent.
+    # Preserve both; neither is evidence of the other's chronological order.
+    require(data_as_of.astimezone(CENTRAL).date() == posted_at.astimezone(CENTRAL).date(),
+            'Movo file data-as-of differs from its post date')
     require(hashlib.sha256(posted).hexdigest() == binding['sha256'] and len(posted) == binding['bytes'], 'Posted Movo file differs from its binding')
     names = workbook_sheet_names(posted)
     require(all(tab in names for tab in FILE_SOURCE_TABS), 'Posted Movo file lacks the source tabs')
@@ -266,7 +269,7 @@ def _verify_file_receipt(path, raw, receipt, source, today=None, now=None):
     require(receipt['raw_binding'] == binding, 'Receipt binding differs from raw evidence')
     posted = stamp(binding['posted_at'])
     require(posted.astimezone(CENTRAL).date() == today, 'Movo file was not posted today')
-    require(observed <= posted <= verified <= now and verified <= stamp(source['captured_at']), 'Invalid Movo verification chronology')
+    require(max(observed, posted) <= verified <= now and verified <= stamp(source['captured_at']), 'Invalid Movo verification chronology')
     sheet = json.loads(read_evidence(path.parent, evidence['sheet']))
     require(sheet.get('sheet_id') == SHEET_ID and sheet.get('parent_id') == PARENT_ID, 'Wrong Sheet evidence identity')
     require(observed <= stamp(sheet['captured_at']) <= verified, 'Sheet readback predates Movo observation')

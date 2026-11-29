@@ -106,7 +106,7 @@ def observation(about, observed_date):
     end = clock(observed_date, window[3] or window[1], window[4])
     posted = clock(observed_date, window[6], window[7])
     require((window[6], window[7]) == (named[3], named[4]), "MOVO FILE post clock differs from Source")
-    require(start <= end <= posted <= datetime.now(CENTRAL)
+    require(start <= end <= datetime.now(CENTRAL) and posted <= datetime.now(CENTRAL)
             and start.tzname() == end.tzname() == window[5]
             and posted.tzname() == window[8] == named[5], "Invalid MOVO FILE observation clock")
     return "movo_file", start, end, posted
@@ -296,7 +296,8 @@ def validate_asset_text(text):
             and (("source_kind" in payload) == ("posted_at" in payload)), "Invalid source kind")
     if "posted_at" in payload:
         posted = datetime.fromisoformat(payload["posted_at"])
-        require(posted.tzinfo and end <= posted <= datetime.now(CENTRAL), "Invalid post clock")
+        require(posted.tzinfo and posted.astimezone(CENTRAL).date() == end.astimezone(CENTRAL).date()
+                and posted <= datetime.now(CENTRAL), "Invalid post clock")
     cohorts = payload["cohorts"]
     require(tuple(row["label"] for row in cohorts) == COHORTS, "Missing comparison cohorts")
     for row in cohorts:
