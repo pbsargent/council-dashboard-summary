@@ -65,6 +65,16 @@ class FileContractTests(unittest.TestCase):
             '2026-11-23T06:02:00-06:00', observed)
         return posted, binding, {'captured_at': observed, 'data_through': None}
 
+    def test_daily_performance_optional_extended_suffix(self):
+        posted, binding, observation = self.binding_fixture()
+        for suffix in ('', '_extended', ' (2)', '_extended (2)'):
+            raw = dict(binding, filename=binding['filename'].replace('_extended', suffix))
+            self.assertEqual(verifier.validate_file_raw(json.dumps(raw), observation, posted), raw)
+        for suffix in ('_other', '_extended_extended', '.xlsx.exe'):
+            raw = dict(binding, filename=binding['filename'].replace('_extended', suffix))
+            with self.assertRaises(ValueError):
+                verifier.validate_file_raw(json.dumps(raw), observation, posted)
+
     def test_posted_bytes_clock_name_and_required_tabs_are_bound(self):
         posted, binding, observation = self.binding_fixture()
         self.assertEqual(verifier.validate_file_raw(json.dumps(binding), observation, posted), binding)
