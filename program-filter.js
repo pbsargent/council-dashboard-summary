@@ -73,7 +73,7 @@
   function matchesMondayRow(row, board) {
     if (selected === "Council") return true;
     if (board === "prospects") return matchesUnitType(row.unit_type);
-    if (board === "renewals" || board === "popcorn") return matchesUnitName(row.name);
+    if (board === "renewals") return matchesUnitName(row.name);
     if (board === "schools") return estimateSchoolTay(row).value > 0;
     return matchesUnitType(row.unit_type) || matchesUnitName(row.name || row.unit);
   }

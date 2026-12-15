@@ -26,7 +26,9 @@ def required_timestamp(value: object, label: str) -> datetime:
 
 def validate_snapshot(snapshot: dict) -> None:
     boards = snapshot.get("boards", {})
-    for name in ("prospects", "renewals", "schools", "popcorn"):
+    if "popcorn" in boards:
+        raise ValueError("Retired Popcorn board cannot be published")
+    for name in ("prospects", "renewals", "schools"):
         board = boards.get(name, {})
         rows = board.get("rows")
         if not isinstance(rows, list) or len(rows) != board.get("items"):

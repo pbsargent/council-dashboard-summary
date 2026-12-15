@@ -199,7 +199,6 @@ function renderKpis() {
   const retention = councilRetentionSummary();
   const syt = sytReviewSummary();
   const sytFollowUp = syt.expired + syt.next30 + syt.next90;
-  const popcorn = state.monday?.boards?.popcorn;
   const tiles = [
     ["Primary Youth", n(c.members), `${signedNum.format(c.yoy_delta || 0)} YoY (${sp(c.yoy_pct)})`, c.yoy_delta >= 0 ? "good" : "warning"],
     ["Retention", p(retention.rate), `All Units workbook retention, weighted by ${n(retention.units)} units`, "teal"],
@@ -210,14 +209,6 @@ function renderKpis() {
     ["Current SYT", p(c.syt_pct), `${n(sytFollowUp)} expired or expiring within 90 days`, c.syt_pct >= 0.98 ? "good" : "warning"],
     ["Primary Youth / TAY", tay.pct == null ? "n/a" : p(tay.pct), `${n(tay.members)} primary youth of ${n(tay.tay)} TAY`, "teal"],
   ];
-  if (popcorn) {
-    tiles.push([
-      "Popcorn Participation",
-      p(popcorn.participation_rate),
-      `${n(popcorn.committed)} of ${n(popcorn.items)} units committed`,
-      "teal",
-    ]);
-  }
 
   document.getElementById("kpiGrid").innerHTML = tiles.map(([label, value, sub, tone]) => `
     <article class="kpi ${tone}">
@@ -370,7 +361,7 @@ function renderMondayPanel() {
     return;
   }
 
-  const { prospects, renewals, schools, popcorn } = monday.boards;
+  const { prospects, renewals, schools } = monday.boards;
   const qualified = mondayCount(prospects.status, "Qualified Prospect");
   const stuckProspects = mondayCount(prospects.status, "Stuck");
   const renewing = mondayCount(renewals.intent, "Renewing");
@@ -380,7 +371,7 @@ function renderMondayPanel() {
   const unlabeledSchools = mondayCount(schools.status, "Unlabeled");
   const unscheduledStarts = mondayCount(prospects.projected_start_months, "Unscheduled");
 
-  const updatedDates = [prospects.updated_at, renewals.updated_at, schools.updated_at, popcorn?.updated_at]
+  const updatedDates = [prospects.updated_at, renewals.updated_at, schools.updated_at]
     .map((value) => new Date(value))
     .filter((date) => !Number.isNaN(date.getTime()))
     .sort((a, b) => b - a);
@@ -391,7 +382,6 @@ function renderMondayPanel() {
   document.getElementById("prospectLink").href = prospects.url;
   document.getElementById("renewalLink").href = renewals.url;
   document.getElementById("schoolLink").href = schools.url;
-  if (popcorn) document.getElementById("popcornLink").href = popcorn.url;
 
   const stats = [
     ["Hot prospects", n(prospects.items), `${n(qualified)} qualified, ${n(stuckProspects)} stuck`],
@@ -400,13 +390,6 @@ function renderMondayPanel() {
     ["Renewal posted", p(posted / renewals.items), `${n(posted)} of ${n(renewals.items)} completed`],
     ["Active schools", n(activeSchools), `${n(unlabeledSchools)} school records unlabeled`],
   ];
-  if (popcorn) {
-    stats.push([
-      "Popcorn participation",
-      p(popcorn.participation_rate),
-      `${n(popcorn.committed)} of ${n(popcorn.items)} units committed`,
-    ]);
-  }
 
   document.getElementById("mondaySummary").innerHTML = stats.map(([label, value, body]) => `
     <article class="monday-stat">
@@ -422,7 +405,6 @@ function renderMondayPanel() {
     ...renewals.posted.map((row) => ({ label: `Posted: ${row.label}`, count: row.count })),
   ], renewals.items, 6);
   renderMondayBars("mondaySchools", filterMondayList(schools.districts), schools.items);
-  if (popcorn) renderMondayBars("mondayPopcorn", popcorn.commitment_status, popcorn.items, 6);
 }
 
 function renderDistrictChart() {
@@ -658,7 +640,7 @@ function renderSources() {
   ];
 
   if (state.monday) {
-    sources.push(["Monday.com boards", "Hot Prospects, 2026 Unit Renewal, Schools, Popcorn Commitments", state.monday.boards.prospects.updated_at, state.monday.generated_from]);
+    sources.push(["Monday.com boards", "Hot Prospects, 2026 Unit Renewal, Schools", state.monday.boards.prospects.updated_at, state.monday.generated_from]);
   }
 
   document.getElementById("sourcesGrid").innerHTML = sources.map(([label, name, mtime, path]) => `

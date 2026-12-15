@@ -188,9 +188,8 @@ LAST_STEP="validate daily Movo renewal outreach contracts"
 "$PYTHON" "${SUMMARY_REPO}/tools/test_renewal_outreach.py"
 "$NODE" "${SUMMARY_REPO}/tools/test_renewal_outreach_page.js"
 
-LAST_STEP="validate current campaign popcorn sales contract"
-"$PYTHON" "${SUMMARY_REPO}/tools/test_popcorn_sales.py"
-"$NODE" "${SUMMARY_REPO}/tools/test_popcorn_sales_render.mjs"
+LAST_STEP="validate monday.com workbook coverage"
+"$PYTHON" "${SUMMARY_REPO}/tools/test_monday_tay.py"
 
 LAST_STEP="validate Unit Profile PIN rendering contract"
 log "Validating Unit Profile PIN status, Last Updated, completeness, and privacy behavior"
@@ -256,7 +255,7 @@ LAST_STEP="refresh monday.com data snapshot"
 log "Refreshing monday.com data snapshot"
 if "$PYTHON" "$MONDAY_REFRESHER" --token-file "$MONDAY_TOKEN_FILE" --source-dir "$MONDAY_SOURCE_DIR" --output "${SITE_STAGE}/data/monday-latest.json"; then
   log "Updated data/monday-latest.json"
-  MONDAY_SUMMARY="$("$PYTHON" -c 'import json,sys; data=json.load(open(sys.argv[1])); boards=data["boards"]; schools=boards["schools"]; popcorn=boards["popcorn"]; print("source={} prospects={} renewals={} schools_affiliated={}/{} schools_verified={} popcorn={}/{}".format(data.get("source_workbook", data.get("generated_from")), boards["prospects"]["items"], boards["renewals"]["items"], schools["unit_affiliation_affiliated_schools"], schools["items"], schools["unit_affiliation_verified_schools"], popcorn["committed"], popcorn["items"]))' "${SITE_STAGE}/data/monday-latest.json")"
+  MONDAY_SUMMARY="$("$PYTHON" -c 'import json,sys; data=json.load(open(sys.argv[1])); boards=data["boards"]; schools=boards["schools"]; print("source={} prospects={} renewals={} schools_affiliated={}/{} schools_verified={}".format(data.get("source_workbook", data.get("generated_from")), boards["prospects"]["items"], boards["renewals"]["items"], schools["unit_affiliation_affiliated_schools"], schools["items"], schools["unit_affiliation_verified_schools"]))' "${SITE_STAGE}/data/monday-latest.json")"
   MONDAY_STATUS="updated data/monday-latest.json"
   print -r -- "[monday] ${MONDAY_SUMMARY}"
 else

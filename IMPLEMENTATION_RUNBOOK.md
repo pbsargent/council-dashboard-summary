@@ -203,7 +203,6 @@ monday.com export workbook:
 - `New unit Hot Prospects`
 - `2026 Unit Renewal`
 - `Schools`
-- `Popcorn Committments`
 
 The renewal board subpage also reads the `2026 Unit Renewal` sheet and joins it to the Council dashboard `Units` and `RenewNewDrop` tabs through `work/renewal_recreation/build_renewal_board_data.py`.
 
@@ -213,7 +212,7 @@ The Membership Intelligence Unit & Youth Trends section reads the `Units-Youth` 
 
 ### monday.com API Token
 
-The preferred monday.com input is the daily workbook export for Prospects, Renewals, Schools, and Popcorn. If the workbook is unavailable, the API fallback maintains board summaries and privacy-safe Popcorn rows; the other detailed board views remain workbook-dependent.
+The preferred monday.com input is the daily workbook export for Prospects, Renewals, and Schools. If the workbook is unavailable, the API fallback maintains board summaries and public detail rows.
 
 Token locations currently used:
 
@@ -267,7 +266,7 @@ The operational order is:
 8. Run `refresh_monday_data.py`.
 9. Prefer the newest monday.com export workbook.
 10. Fall back to monday.com API if workbook acquisition fails.
-11. Validate and atomically replace `data/monday-latest.json`. Workbook ingestion accepts `Popcorn Details` and both legacy Popcorn sheet spellings; API fallback must include the same public detail fields. A refresh failure blocks publication.
+11. Validate and atomically replace `data/monday-latest.json`. API fallback must include the same public detail fields. A refresh failure blocks publication.
 12. Locate the newest validated `*_CAC - Unit Metric Scorecard.xlsx` captured by `CACDashboardAutomation`.
 13. Rebuild `data/unit-level-latest.json` and `data/unit-level-latest.js` with `tools/build_unit_level_dashboard.py`.
 14. Copy refreshed JSON and Unit Level data to the local preview site when present.
@@ -447,9 +446,9 @@ After any refresh or rebuild, check:
 - CST source name matches the newest `*_CST7.xlsx`.
 - monday.com source workbook matches the newest `*monday-export.xlsx`, unless API fallback was used.
 - `dashboard.districts` includes the 12 official districts.
-- Council youth, units, training rows, commissioner rows, prospects, renewals, school rows, and Popcorn participation counts are plausible.
+- Council youth, units, training rows, commissioner rows, prospects, renewals, and school rows are plausible.
 - Home page loads without JavaScript errors.
-- Training, SYT, monday.com, Popcorn, unit metrics, and membership detail pages load.
+- Training, SYT, monday.com, unit metrics, and membership detail pages load.
 - Pack Camping Readiness and Troop Camping Readiness load, remain under People & Readiness, and read the current `dashboard.training_people` snapshot through `outdoor-readiness.js`.
 - Both pages classify qualification depth as zero (Gap), one (Fragile), two-plus (Preferred Depth), or unclassifiable (Unknown), and their default tables include all reviewed units.
 - The Status filter returns those four leadership-depth categories. Hazardous Weather is independently filterable as Current or Gap and can be combined with Status, District, Sort, and Search.
@@ -468,8 +467,7 @@ After any refresh or rebuild, check:
 - Neither page represents campout approval or claims that roster data proves two-deep, female-leader, registration, or actual-attendance compliance.
 - Renewal board page loads, honors light/dark mode, and links back to the Council Summary page.
 - Panel `?` controls display active help popovers on hover, focus, or click/tap.
-- Service Area and District filters both populate and work on the home page, Training, SYT, Unit Metrics, Membership, monday.com detail, Popcorn, and Commissioner Dashboard.
-- Popcorn rows reconcile to the daily workbook extraction (or API fallback), participation equals committed rows divided by all rows, and no contact name, email, or phone fields are published.
+- Service Area and District filters both populate and work on the home page, Training, SYT, Unit Metrics, Membership, monday.com detail, and Commissioner Dashboard.
 - Lower-left freshness timestamp displays in the viewer timezone.
 - `dashboard.service_area_source` is present, and all 12 official districts have `service_area`.
 - `dashboard.council.unit_commissioners` counts unique Unit Commissioner people, not duplicate role rows.
@@ -538,27 +536,69 @@ Renewal Prep is scoped to the workbook renewal window or grace period. Units abs
 
 The October 31, November 30, and December 31, 2026 expiration cohorts have two months, one month, and zero grace, respectively. All three must renew by December 31, 2026. Unrenewed registrations drop on January 1, 2027. Later expirations have zero grace. Unit charters and individual memberships renew separately. Recruiting YTD compares the same period in both years; year-end comparisons use the December membership population. These councilwide manual trends are not recalculated by district/program filters.
 
-## 2026 Popcorn sales to date
+## New-youth joins pages (October 26, 2026)
 
-Participation and Readiness and its Unit Follow-up rows use `sales_2026_to_date`
-from a same-day Trail’s End Unit Sales Tracking export in the active 2026
-campaign. Sales means traditional app sales plus online sales, summed across
-product rows; inventory orders are excluded. Unit type, number, and district
-must match uniquely. Missing or ambiguous matches display n/a rather than zero.
-Rollups retain the committed-unit scope and show available-sales coverage;
-Sales / Goal divides reported sales by all committed-unit goals, even when
-sales coverage is incomplete; the coverage note remains visible. It is n/a
-only when no sales are available or the goal is not positive. A same-day timezone-aware campaign receipt and matching SHA-256
-are required before daily publication. The importer never publishes raw sales
-product rows, contact information, or internal unit keys. Run
-`python3 tools/test_popcorn_sales.py` before releasing changes.
+Cub Scout Joins (`cubs-joins.html`) and Scouts BSA Joins (`scouts-bsa-joins.html`) replace Cub Scout JSN and its event-planning board view. Earlier JSN sections describe the retired page only.
 
-The Total Sales to Date KPI sums available 2026 traditional app plus online
-sales across all unit rows in the active program, Service Area, district,
-commitment, and search filters, including units not marked Committed. Its
-coverage shows available unit records against all selected units. Missing
-records remain unavailable; an entirely unavailable selection displays n/a.
+The daily updater selects the newest filename date independently for the Cub Pack and Scout Troop joins workbooks in CAC-Published-Reports, requires a same-day pair, and validates all unit, district, age and coverage totals before atomically writing `data/joins-latest.js`. Missing or invalid latest files block publication; no stale fallback is allowed. Source filenames, report dates and SHA-256 hashes accompany the unit aggregates. No youth names or member IDs are published.
 
+The inclusive period starts September 1, 2026. Counts are distinct New Youth Member IDs per unit, excluding transfers and re-registrations; summing units does not deduplicate people across units. Roster ages are measured at the report date. Zero joins, unavailable ages and coverage-review units are retained. Council rank and tied ranks match the workbook. Blank unit details are unavailable. District, search and unit-view filters apply together to every KPI, district/age bar chart, complete unit table and CSV export. Reset restores the full population.
+
+Run `tools/test_join_dashboards.py`, syntax checks, the site validator with `--require-data`, and the public-name sanitizer before deployment. Verify rendered filters, empty states, scrolling and live data equality. Generated bundles remain in the isolated Pages artifact, outside source commits.
+
+
+Unit joins now groups every matching unit in collapsible Service Area → District sections. Both headings show filtered unit and new-join totals. Expand all and Collapse all control the hierarchy; district, search or unit-view filters automatically reveal matching units. Collapsing a section does not remove its units from counts or CSV exports. Service-area assignments come from the same-day council snapshot using validated district labels; missing or ambiguous assignments block a new bundle.
+
+
+The Service Area filter narrows the District choices to that area. Changing areas clears a selected district only when it no longer belongs; All service areas restores every district. Service Area combines with District, search and unit view across all counts, charts, hierarchy totals and CSV exports. Reset filters restores both selectors and the full population.
+
+
+Adult joins: New adults to unit and Adults new to Scouting (reported) are distinct people per unit, not position counts. New to unit includes transfers/additional unit registrations but excludes known earlier registration in that unit. Reported New to Scouting uses New status and no earlier registration evidence in the supplied council files; it does not prove first-ever national membership. The overlapping adult measures must not be added to one another or to youth counts. Both adult measures appear in KPI cards, service-area/district totals, unit tables and filtered CSV exports. Youth age charts and zero-youth-join filters retain their youth-only scope. Council rank, Unit ID and District are omitted from the displayed unit columns; grouping supplies District. Newest-file selection supports date-only names and generation-time suffixes such as _165231_CDT, always preferring the latest generation and never silently using older valid files.
+
+
+## Joins refresh failure and recovery rules
+
+- Preserve Cub Scout Joins and Scouts BSA Joins under Membership & Growth. Their inclusive reporting period starts September 1, 2026. Adult counts are distinct people per unit, never counts of positions held. New adults to unit and Adults new to Scouting (reported) overlap and must not be summed. Reported New status does not prove first-ever national membership. Youth ages and zero-youth filters remain youth-only. Preserve those definitions in user-facing summaries and emails.
+- Use the newest same-day workbook for each program, supporting date-only and timestamped filenames. Validate both adult columns, youth/age/summary totals, district sheets, unique identities and the same-day authoritative service-area mapping. No fallback to older valid files or youth-only files for current publication. Recheck generation selection and source hashes immediately before installing a validated, private candidate atomically; failures retain the prior bundle.
+- Preserve cascading Service Area → District filters, all matching units including zero joins and coverage-review units, bounded scrolling, filtered adult/youth totals and CSV exports, and accessible Service Area → District disclosures. Display Unit, youth joins, both adult measures, chartered organization, youth age counts and review status; do not restore Council rank, Unit ID or District columns in the unit tables.
+- Require tools/test_join_dashboards.py and tools/test_joins_page.js in the read-only daily preflight before intake/report changes and again in the normal site publisher. Missing or failed tests must fail the job and its status mirror. Keep strict public field whitelists; never publish member names, member IDs, contacts or raw youth/adult source rows.
+- Synchronize source, updater, validator, regression tests, documentation and release parity into maintained and production checkouts. Keep source-cleanliness guards, same-day markers, live/payload verification and presentation parity. Runtime receipts and generated data remain outside source commits.
+
+
+## Joins input readiness and local snapshots — October 28, 2026
+
+Before generating any report, after verified same-day intake, run the joins builder with --prepare-stage in a new private per-run directory under outputs/joins-source-stage. Fully read both newest same-day files, verify XLSX ZIP integrity, all source totals and required adult measures, then re-read original hashes and selections across the pair. Retry only transient EAGAIN/EDEADLK/EBUSY/ETIMEDOUT access errors with 2-second exponential backoff capped at 30 seconds, within a shared five-minute access budget. Missing, stale, malformed, changed or unreadable inputs fail the mirrored daily status before report artifacts change.
+
+Write a receipt last containing date, original filenames, SHA-256 hashes and byte sizes; keep workbooks and receipts private (directory 0700, files 0600). The daily child receives CAC_JOINS_STAGE_RECEIPT and parses only its verified local copies. Verify the receipt and local hashes again before atomic output installation. This pins the run to a verified snapshot; original mirror changes after readiness belong to a new run, rather than causing late mirror reads. A standalone site refresh must prepare and verify its own private snapshot before artifact staging. Never place input copies or receipts in a Pages payload, Git history, or public metadata. Preserve failed private stages for diagnosis; do not use a partial or prior-day receipt. Keep source identity, current-day mapping, public-schema checks, regression gates and release parity intact.
+
+
+## Renewal Outreach — October 31, 2026
+
+District Performance → Renewal Outreach uses the daily Movo cohort summary. The existing Google Sheet is captured privately by the platform's `tools/refresh_movo_source.py` using existing authorized Drive credentials, then validated by `tools/build_renewal_outreach.py`. Sheet updated means Drive modification time. Movo checked and Data through come from a hash-bound Tracker daily verification receipt. Require a same-Central-day Movo observation, receipt and platform capture with all five tables matching the raw-observation evidence and Sheet readback, stable metadata across a complete export, valid cohort month-end dates, unique district/cohort identities, reconciled council totals, integer counts, renewal-state partitions, and consistent supplied rates. Failed reads or validation preserve prior publication.
+
+Only aggregate fields are public. No member rows, names, IDs, contacts, credentials, source paths or private receipts belong in public bundles. Cohort/District filter renewal cards, comparisons, adult/youth counts, reasons, history and CSV. Both-cohort outreach follows District only and is labeled accordingly; not reached differs from not yet messaged. Missing age-renewal counts and reason coverage remain unavailable. Rate = renewed / members due; outstanding = due minus renewed, including said no. Zero denominators are undefined. Message timing is not evidence of causal effect. Counts are source-reported aggregates; distinct-person and concurrent-registration treatment cannot be audited from this source. These are renewal measures, not annual retention. No program filter is offered.
+
+Private immutable daily source captures live in the canonical Scout project’s `Evidence/movo-daily-snapshots` directory; the public `data/renewal-outreach-latest.js` contains the latest validated snapshot per source day, up to 90 days. History begins at first capture; no fabricated backfill or interpolation. The renderer checks current America/Chicago date and visibly labels stale data. Generated bundles remain outside Git history. Retain Python/parser and JavaScript/filter tests in daily preflight and the site updater, structural validation, release parity, guide content and navigation cache versions.
+
+
+## Movo outreach population scope — October 31, 2026 clarification
+
+Movo clarified that its performance dashboard counts members due in a month whom it has messaged, not the full council renewal population. Household-wide contact can include later-month renewals before that month’s dedicated campaign starts. The daily extract also explicitly includes Not yet messaged records: preserve those counts and distinguish them; never label every extract member as contacted. Treat all displayed totals and renewal-rate denominators as the source-reported **Movo outreach extract** population. Do not substitute a council-wide denominator, filter out source rows, recalculate counts, infer campaign activation, or invent council totals to change the wording.
+
+Preserve the prominent scope disclosure before filters/KPIs, explicitly scoped KPI/table/history labels and CSV population column, household explanation, and separate messaging states. Keep the exact full-logo heading, existing filters, field identifiers, source freshness, optional-data states and privacy unchanged. The October 31 statement that December outreach had not started is dated context only, never a hard-coded current campaign status or a fixed future count of 52. Keep the browser asset cache versions, render regressions, structural validator, Dashboard Guide, generated guide, documentation, release parity and installed daily-refresh copies synchronized.
+
+
+Logo treatment update, October 31, 2026: Peter requested white artwork with a transparent background. The heading uses `assets/movo-logo-white.svg`, preserving the full logomark plus wordmark, original proportions and accessible alt text. Keep `assets/movo-logo.svg` as the original source. This supersedes the earlier original-color/light-background treatment. Daily refresh must preserve the transparent white variant.
+
+
+## Cohort filtering for all Movo data panels — October 31, 2026
+
+Peter requested Cohort filtering for every data panel. This supersedes the earlier rule that outreach remains fixed to both cohorts. Cohort and District now apply to outreach messaging cards and district rows as well as renewal progress, reasons, history and CSV. For a selected cohort with All districts, messaging cards use the source’s cohort total; never distribute that total across districts. Show district/cohort messaging counts only where explicitly supplied. Not yet messaged is due minus messaged within that same scope when both counts exist.
+
+The source’s before/after message timing has no cohort breakdown. For a single cohort show Unavailable, never leave combined timing visible, apportion it, or infer campaign activation. Both cohorts restores original combined outreach/timing values. Missing messaging/reply breakdowns and empty selections stay unavailable rather than being replaced with combined or partial totals. Preserve the Movo-extract population disclosure, unchanged source counts, transparent white full logo, filters and privacy. Retain the focused all-panel cohort/empty/missing/CSV render tests, structural validator, browser asset cache version, help, generated guide and scoped release parity in the daily refresh.
+
+
+Unit Key 4 Detail adds IH/Executive Officer from the same-day dated council roster, joined by authoritative Unit ID with effective and expiration dates covering the report date. MISSING is used for all four positions when no qualifying current holder is found in the available source; it does not prove an actual vacancy. Key 4 KPIs, Summary by Unit Type, hierarchy totals, completion rates, Status and Focus filters include all four roles. The summary includes Missing IH / Executive Officer, and Status includes Missing 4. IH holder names use First Name, Last Initial; no IH SYT eligibility conclusion is made.
 
 ### BeAScout unit listing links
 

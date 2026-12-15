@@ -681,26 +681,23 @@ function renderMondayPanel() {
     const prospects = (monday.boards.prospects?.rows || []).filter((row) => ProgramFilter.matchesMondayRow(row, "prospects"));
     const renewals = (monday.boards.renewals?.rows || []).filter((row) => ProgramFilter.matchesMondayRow(row, "renewals"));
     const schools = (monday.boards.schools?.rows || []).filter((row) => ProgramFilter.matchesMondayRow(row, "schools"));
-    const popcorn = (monday.boards.popcorn?.rows || []).filter((row) => ProgramFilter.matchesMondayRow(row, "popcorn"));
     const stats = [
       ["Hot prospects", n(prospects.length), `${n(prospects.filter((row) => row.status === "Stuck").length)} stuck`],
       ["Projected starts missing", n(prospects.filter((row) => !row.projected_start || row.projected_start === "Unscheduled").length), "Program identified from Potential Unit Type(s)"],
       ["Renewing units", n(renewals.filter((row) => row.intent === "Renewing").length), `${n(renewals.filter((row) => row.intent === "Dropping").length)} marked dropping`],
       ["Renewal posted", p(renewals.filter((row) => row.posted === "Completed").length / Math.max(1, renewals.length)), `${n(renewals.filter((row) => row.posted === "Completed").length)} of ${n(renewals.length)} completed`],
       ["Eligible-span schools", n(schools.length), "Published grade/age span overlaps the selected program"],
-      ["Popcorn participation", ProgramFilter.getType() === "Post" ? "Not tracked" : p(popcorn.filter((row) => row.commitment === "Committed").length / Math.max(1, popcorn.length)), ProgramFilter.getType() === "Post" ? "Posts are excluded from the source population" : `${n(popcorn.filter((row) => row.commitment === "Committed").length)} of ${n(popcorn.length)} committed`],
     ];
     document.getElementById("mondaySummary").innerHTML = stats.map(([label, value, body]) => `<article class="monday-stat"><span>${esc(label)}</span><strong>${esc(value)}</strong><p>${esc(body)}</p></article>`).join("");
     const byDistrict = (rows) => Object.entries(rows.reduce((acc, row) => { const key = row.district || "Unassigned"; acc[key] = (acc[key] || 0) + 1; return acc; }, {})).map(([label, count]) => ({ label, count }));
     renderMondayBars("mondayProspects", filterMondayList(byDistrict(prospects)), prospects.length);
     renderMondayBars("mondayRenewals", byDistrict(renewals), renewals.length);
     renderMondayBars("mondaySchools", byDistrict(schools.map((row) => ({ ...row, district: row.scouting_district }))), schools.length);
-    renderMondayBars("mondayPopcorn", byDistrict(popcorn), popcorn.length);
     document.getElementById("mondayUpdated").textContent = `Filtered to ${ProgramFilter.get()}; school TAY is estimated from published grade/age spans`;
     return;
   }
 
-  const { prospects, renewals, schools, popcorn } = monday.boards;
+  const { prospects, renewals, schools } = monday.boards;
   const qualified = mondayCount(prospects.status, "Qualified Prospect");
   const stuckProspects = mondayCount(prospects.status, "Stuck");
   const renewing = mondayCount(renewals.intent, "Renewing");
@@ -710,7 +707,7 @@ function renderMondayPanel() {
   const unlabeledSchools = mondayCount(schools.status, "Unlabeled");
   const unscheduledStarts = mondayCount(prospects.projected_start_months, "Unscheduled");
 
-  const updatedDates = [prospects.updated_at, renewals.updated_at, schools.updated_at, popcorn?.updated_at]
+  const updatedDates = [prospects.updated_at, renewals.updated_at, schools.updated_at]
     .map((value) => new Date(value))
     .filter((date) => !Number.isNaN(date.getTime()))
     .sort((a, b) => b - a);
@@ -721,7 +718,6 @@ function renderMondayPanel() {
   document.getElementById("prospectLink").href = prospects.url;
   document.getElementById("renewalLink").href = renewals.url;
   document.getElementById("schoolLink").href = schools.url;
-  if (popcorn) document.getElementById("popcornLink").href = popcorn.url;
 
   const stats = [
     ["Hot prospects", n(prospects.items), `${n(qualified)} qualified, ${n(stuckProspects)} stuck`],
@@ -730,13 +726,6 @@ function renderMondayPanel() {
     ["Renewal posted", p(posted / renewals.items), `${n(posted)} of ${n(renewals.items)} completed`],
     ["Active schools", n(activeSchools), `${n(unlabeledSchools)} school records unlabeled`],
   ];
-  if (popcorn) {
-    stats.push([
-      "Popcorn participation",
-      p(popcorn.participation_rate),
-      `${n(popcorn.committed)} of ${n(popcorn.items)} units committed`,
-    ]);
-  }
 
   document.getElementById("mondaySummary").innerHTML = stats.map(([label, value, body]) => `
     <article class="monday-stat">
@@ -752,7 +741,6 @@ function renderMondayPanel() {
     ...renewals.posted.map((row) => ({ label: `Posted: ${row.label}`, count: row.count })),
   ], renewals.items, 6);
   renderMondayBars("mondaySchools", filterMondayList(schools.districts), schools.items);
-  if (popcorn) renderMondayBars("mondayPopcorn", popcorn.commitment_status, popcorn.items, 6);
 }
 
 function renderDistrictChart() {
@@ -1084,7 +1072,7 @@ function renderSources() {
   ];
 
   if (state.monday) {
-    sources.push(["Monday.com boards", "Hot Prospects, 2026 Unit Renewal, Schools, Popcorn Commitments", state.monday.boards.prospects.updated_at, state.monday.generated_from]);
+    sources.push(["Monday.com boards", "Hot Prospects, 2026 Unit Renewal, Schools", state.monday.boards.prospects.updated_at, state.monday.generated_from]);
   }
 
   document.getElementById("sourcesGrid").innerHTML = sources.map(([label, name, mtime, path]) => `

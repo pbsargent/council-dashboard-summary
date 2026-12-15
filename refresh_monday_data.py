@@ -15,7 +15,6 @@ from urllib.request import Request, urlopen
 
 from openpyxl import load_workbook
 from openpyxl.utils.datetime import from_excel
-from tools.popcorn_sales import enrich_popcorn, validate_public_sales
 from zoneinfo import ZoneInfo
 from tools.validate_monday_snapshot import (
     SCHOOL_AFFILIATION_COLUMN_ID,
@@ -85,61 +84,10 @@ BOARDS = {
             "instruction_type": "text_mm3c9adz",
         },
     },
-    "popcorn": {
-        "id": 18413898198,
-        "name": "Popcorn Details",
-        "display_name": "Popcorn Commitments",
-        "url": "https://capitolareacouncil564.monday.com/boards/18413898198",
-        "columns": {
-            "district": "color_mm33ta6a",
-            "commitment": "color_mm2x2pfa",
-            "sales_2025": "numeric_mm3gva8w",
-            "goal_2026": "numeric_mm3ga9v5",
-            "onboarding": "dropdown_mm3gj57e",
-            "scouts_selling_2026": "text_mm3ga9q6",
-            "scouts_selling_2025": "text_mm3g52fk",
-            "onboarding_complete": "boolean_mm3gjypd",
-            "budget_submitted": "date_mm3gqcbt",
-            "kernel_recruited": "boolean_mm3gxg0k",
-            "unit_trained": "boolean_mm3g5kht",
-            "kickoff": "date_mm3gk397",
-            "kickoff_photos": "boolean_mm3gpj6v",
-            "bonus_1_pct": "boolean_mm3gbrd8",
-            "bonus_2_pct": "boolean_mm3gstyd",
-            "bonus_5_pct": "boolean_mm3gshhd",
-        },
-    },
 }
 
 if BOARDS["schools"]["columns"]["unit_associated"] != SCHOOL_AFFILIATION_COLUMN_ID:
     raise RuntimeError("The configured school relationship column does not match the validated public-data contract")
-
-POPCORN_ELIGIBLE_DISTRICTS = frozenset({
-    "Armadillo",
-    "Bee Cave",
-    "Chisholm Trail",
-    "Colorado River",
-    "Hill Country",
-    "Live Oak",
-    "North Shore",
-    "Sacred Springs",
-    "San Gabriel",
-    "Thunderbird",
-})
-POPCORN_ELIGIBLE_DISTRICT_KEYS = frozenset(
-    district.casefold() for district in POPCORN_ELIGIBLE_DISTRICTS
-)
-POPCORN_COMMITMENT_COLUMNS = (
-    "2026 Commitment Status",
-    "Committed",
-)
-POPCORN_COMMITMENT_STATUSES = frozenset({
-    "Committed",
-    "Not Committed",
-    "Not Selling",
-    "Not Started",
-})
-
 
 def read_token(path: Path) -> str:
     candidates = [path]
@@ -507,142 +455,11 @@ def compact_detail_items(items: list[dict[str, Any]], board: str) -> list[dict[s
     return rows
 
 
-def is_eligible_popcorn_unit(name: Any, district: Any) -> bool:
-    """Limit Popcorn reporting to non-Post units in an eligible district."""
-    normalized_name = as_text(name).casefold()
-    normalized_district = as_text(district).casefold()
-    is_post = normalized_name == "post" or normalized_name.startswith(("post ", "post#"))
-    return not is_post and normalized_district in POPCORN_ELIGIBLE_DISTRICT_KEYS
-
-
-def validate_popcorn_commitments(rows: list[dict[str, Any]]) -> None:
-    if not rows:
-        raise RuntimeError("Popcorn commitment validation failed (no eligible unit rows)")
-    invalid_statuses = Counter(
-        row["commitment"]
-        for row in rows
-        if row["commitment"] not in POPCORN_COMMITMENT_STATUSES
-    )
-    if invalid_statuses:
-        detail = ", ".join(
-            f"{label}: {count}"
-            for label, count in sorted(invalid_statuses.items())
-        )
-        raise RuntimeError(f"Popcorn commitment validation failed ({detail})")
-
-
-def compact_popcorn_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Keep public, operational Popcorn fields; intentionally omit contact PII."""
-    if rows and not any(
-        any(column in row for column in POPCORN_COMMITMENT_COLUMNS)
-        for row in rows
-    ):
-        expected = " or ".join(repr(column) for column in POPCORN_COMMITMENT_COLUMNS)
-        raise RuntimeError(
-            f"Popcorn workbook is missing the commitment column; expected {expected}"
-        )
-
-    compact_rows = [{
-        "item_id": as_text(row.get("Item ID")),
-        "name": as_text(row.get("Item Name")),
-        "group": as_text(row.get("Group")),
-        "district": as_text(row.get("District")) or "Unassigned",
-        "commitment": next(
-            (
-                as_text(row.get(column))
-                for column in POPCORN_COMMITMENT_COLUMNS
-                if as_text(row.get(column))
-            ),
-            "Unlabeled",
-        ),
-        "sales_2025": as_number(row.get("2025 Sales")),
-        "goal_2026": as_number(row.get("2026 Goal")),
-        "onboarding": as_text(row.get("Onboarding")) or "0/11",
-        "scouts_selling_2026": as_text(row.get("2026 Scouts Selling")),
-        "scouts_selling_2025": as_text(row.get("2025 Scouts Selling")),
-        "onboarding_complete": is_checked(row.get("Unit Onboarding Completed")),
-        "budget_submitted": excel_timestamp(row.get("Budget Worksheet Submitted")),
-        "kernel_recruited": is_checked(row.get("Unit Kernel Recruited")),
-        "unit_trained": is_checked(row.get("Unit Trained")),
-        "kickoff": excel_timestamp(row.get("Popcorn Kickoff")),
-        "kickoff_photos": is_checked(row.get("Kickoff Photos Submitted")),
-        "bonus_1_pct": is_checked(row.get("1% Bonus")),
-        "bonus_2_pct": is_checked(row.get("2% Bonus")),
-        "bonus_5_pct": is_checked(row.get("5% Bonus")),
-        "updated_at": excel_timestamp(row.get("Updated At")),
-    } for row in rows if is_eligible_popcorn_unit(row.get("Item Name"), row.get("District"))]
-    validate_popcorn_commitments(compact_rows)
-    return compact_rows
-
-
-def compact_popcorn_items(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    columns = BOARDS["popcorn"]["columns"]
-    rows: list[dict[str, Any]] = []
-    for item in items:
-        values = column_map(item)
-        if not is_eligible_popcorn_unit(item.get("name"), values.get(columns["district"])):
-            continue
-        rows.append({
-            "item_id": as_text(item.get("id")),
-            "name": as_text(item.get("name")),
-            "group": "",
-            "district": values.get(columns["district"]) or "Unassigned",
-            "commitment": values.get(columns["commitment"]) or "Unlabeled",
-            "sales_2025": as_number(values.get(columns["sales_2025"])),
-            "goal_2026": as_number(values.get(columns["goal_2026"])),
-            "onboarding": values.get(columns["onboarding"]) or "0/11",
-            "scouts_selling_2026": values.get(columns["scouts_selling_2026"]) or "",
-            "scouts_selling_2025": values.get(columns["scouts_selling_2025"]) or "",
-            "onboarding_complete": is_checked(values.get(columns["onboarding_complete"])),
-            "budget_submitted": values.get(columns["budget_submitted"]) or None,
-            "kernel_recruited": is_checked(values.get(columns["kernel_recruited"])),
-            "unit_trained": is_checked(values.get(columns["unit_trained"])),
-            "kickoff": values.get(columns["kickoff"]) or None,
-            "kickoff_photos": is_checked(values.get(columns["kickoff_photos"])),
-            "bonus_1_pct": is_checked(values.get(columns["bonus_1_pct"])),
-            "bonus_2_pct": is_checked(values.get(columns["bonus_2_pct"])),
-            "bonus_5_pct": is_checked(values.get(columns["bonus_5_pct"])),
-            "updated_at": item.get("updated_at"),
-        })
-    validate_popcorn_commitments(rows)
-    return rows
-
-
-def popcorn_snapshot(
-    rows: list[dict[str, Any]],
-    updated_at: str | None,
-    generated_from: str,
-) -> dict[str, Any]:
-    committed_rows = [row for row in rows if row["commitment"] == "Committed"]
-    return {
-        "name": BOARDS["popcorn"]["display_name"],
-        "source_name": BOARDS["popcorn"]["name"],
-        "url": BOARDS["popcorn"]["url"],
-        "generated_from": generated_from,
-        "updated_at": updated_at,
-        "items": len(rows),
-        "committed": len(committed_rows),
-        "participation_rate": len(committed_rows) / len(rows) if rows else None,
-        "commitment_status": count_workbook_labels(rows, "commitment") if rows else [],
-        "districts": count_workbook_labels(rows, "district", "Unassigned") if rows else [],
-        "goal_2026": sum(row["goal_2026"] for row in rows),
-        "sales_2025": sum(row["sales_2025"] for row in rows),
-        "committed_goal_2026": sum(row["goal_2026"] for row in committed_rows),
-        "committed_sales_2025": sum(row["sales_2025"] for row in committed_rows),
-        "onboarding_11_of_11": sum(row["onboarding"] == "11/11" for row in rows),
-        "onboarding_complete": sum(row["onboarding_complete"] for row in rows),
-        "unit_trained": sum(row["unit_trained"] for row in rows),
-        "rows": rows,
-    }
-
-
 def build_snapshot_from_workbook(path: Path) -> dict[str, Any]:
     workbook = load_workbook(path, read_only=True, data_only=True)
     prospects_rows = workbook_rows(workbook, "New unit Hot Prospects")
     renewals_rows = workbook_rows(workbook, "2026 Unit Renewal")
     schools_rows = workbook_rows(workbook, "Schools", "CAC Schools")
-    popcorn_rows = workbook_rows(workbook, "Popcorn Details", "Popcorn Committments", "Popcorn Commitments")
-    compact_popcorn = compact_popcorn_rows(popcorn_rows)
 
     return {
         "generated_from": "monday.com daily workbook",
@@ -677,11 +494,6 @@ def build_snapshot_from_workbook(path: Path) -> dict[str, Any]:
                 "districts": count_workbook_labels(schools_rows, "Scouting District", "Unassigned", split_multi=True),
                 "rows": compact_school_rows(schools_rows),
             },
-            "popcorn": popcorn_snapshot(
-                compact_popcorn,
-                latest_workbook_update(popcorn_rows),
-                "monday.com daily workbook",
-            ),
         },
     }
 
@@ -690,8 +502,6 @@ def build_snapshot(token: str) -> dict[str, Any]:
     prospects_items = fetch_board_items(token, BOARDS["prospects"]["id"], list(BOARDS["prospects"]["columns"].values()))
     renewals_items = fetch_board_items(token, BOARDS["renewals"]["id"], list(BOARDS["renewals"]["columns"].values()))
     schools_items = fetch_board_items(token, BOARDS["schools"]["id"], list(BOARDS["schools"]["columns"].values()))
-    popcorn_items = fetch_board_items(token, BOARDS["popcorn"]["id"], list(BOARDS["popcorn"]["columns"].values()))
-    compact_popcorn = compact_popcorn_items(popcorn_items)
     compact_schools = compact_detail_items(schools_items, "schools")
     generated_at = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
@@ -736,11 +546,6 @@ def build_snapshot(token: str) -> dict[str, Any]:
                 "unit_affiliation_column_id": SCHOOL_AFFILIATION_COLUMN_ID,
                 "rows": compact_schools,
             },
-            "popcorn": popcorn_snapshot(
-                compact_popcorn,
-                latest_update(popcorn_items),
-                "monday.com API",
-            ),
         },
     }
 
@@ -775,15 +580,6 @@ def main() -> int:
         token = read_token(args.token_file)
         snapshot = build_snapshot(token)
 
-    report_date = datetime.fromisoformat(snapshot['generated_at'].replace('Z', '+00:00'))
-    if report_date.tzinfo is None:
-        report_date = report_date.replace(tzinfo=ZoneInfo('America/Chicago'))
-    report_date = report_date.astimezone(ZoneInfo('America/Chicago')).date().isoformat()
-    sales_root = Path(os.environ.get('CAC_TRAILS_END_SOURCE_DIR',
-        '/Volumes/MacProData/Codex/10-Active-Projects/Trails-End/outputs/daily-source'))
-    enrich_popcorn(snapshot['boards']['popcorn'],
-        sales_root / report_date / 'Unit_Sales_Tracking.csv', report_date)
-    validate_public_sales(snapshot['boards']['popcorn'], report_date)
     validate_snapshot(snapshot)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     temporary = args.output.with_suffix(args.output.suffix + ".tmp")
@@ -795,7 +591,6 @@ def main() -> int:
         "prospects": snapshot["boards"]["prospects"]["items"],
         "renewals": snapshot["boards"]["renewals"]["items"],
         "schools": snapshot["boards"]["schools"]["items"],
-        "popcorn": snapshot["boards"]["popcorn"]["items"],
     }, indent=2))
     return 0
 

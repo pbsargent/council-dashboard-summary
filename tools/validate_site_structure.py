@@ -15,7 +15,6 @@ from beascout_links import PARTIAL_PUBLICATION_DATE, URL_PATTERN, expected_sourc
 from html.parser import HTMLParser
 from pathlib import Path
 from validate_monday_snapshot import validate_snapshot
-from popcorn_sales import validate_public_sales
 
 
 class PageParser(HTMLParser):
@@ -78,7 +77,6 @@ DETAIL_PAGES = {
     "cubs-joins.html": "cubs",
     "scouts-bsa-joins.html": "scouts-bsa",
     "renewal-outreach.html": "renewal-outreach",
-    "popcorn.html": "popcorn",
     "unit-metrics.html": "unit-metrics",
     "camping-readiness.html": "camping-readiness",
     "troop-camping-readiness.html": "troop-camping-readiness",
@@ -91,7 +89,6 @@ DETAIL_PAGES = {
 }
 
 REQUIRED_PARENT_LINKS = {
-    "popcorn.html": ("districts.html", "Back to District Performance"),
     "key3-status.html": ("unit-health.html", "Back to Unit Health &amp; Renewal"),
 }
 
@@ -105,7 +102,6 @@ NAVIGATION_ROUTES = {
     "monday": "monday.html",
     "cubs": "cubs-joins.html",
     "scouts-bsa": "scouts-bsa-joins.html",
-    "popcorn": "popcorn.html",
     "unit-health": "unit-health.html",
     "unit-metrics": "unit-metrics.html",
     "camping-readiness": "camping-readiness.html",
@@ -122,7 +118,7 @@ NAVIGATION_ROUTES = {
 
 NAVIGATION_HIERARCHY = {
     "overview": ("commissioner-portal", "comparison", "school-atlas"),
-    "districts": ("pin-status", "renewal-outreach", "popcorn"),
+    "districts": ("pin-status", "renewal-outreach"),
     "membership": ("monday", "cubs", "scouts-bsa"),
     "unit-health": ("unit-metrics", "unit-level", "membership-followup", "key3-status"),
     # Persistent user-approved placement: both camping readiness pages belong
@@ -166,7 +162,6 @@ SHARED_TABLE_STYLE_PAGES = (
     "sources.html",
     "help.html",
     "monday.html",
-    "popcorn.html",
     "unit-metrics.html",
     "camping-readiness.html",
     "troop-camping-readiness.html",
@@ -592,9 +587,10 @@ def main() -> int:
             errors.append(f"Joins data: {error}")
         try:
             monday_payload = json.loads((root / "data/monday-latest.json").read_text(encoding="utf-8"))
+            for retired in ("popcorn.html", "popcorn-detail.js"):
+                if (root / retired).exists():
+                    raise ValueError(f"Retired asset present: {retired}")
             validate_snapshot(monday_payload)
-            report_date = json.loads((root / "data/latest.json").read_text(encoding="utf-8"))['generated_date']
-            validate_public_sales(monday_payload['boards']['popcorn'], report_date)
         except (OSError, ValueError, TypeError, KeyError) as error:
             errors.append(f"monday-latest.json: {error}")
         try:
@@ -659,7 +655,7 @@ def main() -> int:
                 errors.append(f"{relative}: missing required heading {heading!r}")
         if not any("cac-theme.css?v=20260812-discrete-pages-1" in href for href in parsed.stylesheets):
             errors.append(f"{relative}: missing discrete-page CAC theme reference")
-        if not any("site-navigation.js?v=20261105-unit-key4-name-1" in src for src in parsed.scripts):
+        if not any("site-navigation.js?v=20261215-nav-1" in src for src in parsed.scripts):
             errors.append(f"{relative}: missing discrete-page navigation reference")
 
     help_page_path = root / "help.html"
@@ -686,7 +682,7 @@ def main() -> int:
 
     unit_health_path = root / "unit-health.html"
     priority_script_path = root / "council-dashboard-summary.20260626-tay-kpi.js"
-    shared_dashboard_script = "council-dashboard-summary.20260626-tay-kpi.js?v=20261020-unit-coverage-1"
+    shared_dashboard_script = "council-dashboard-summary.20260626-tay-kpi.js?v=20261215-summary-1"
     for page_name in ("index.html", "comparison.html", "districts.html", "unit-health.html", "people.html", "sources.html"):
         page_source = (root / page_name).read_text(encoding="utf-8")
         if shared_dashboard_script not in page_source:
@@ -1060,7 +1056,7 @@ def main() -> int:
         parsed = parse_page(path)
         if parsed.body_page != page_key:
             errors.append(f"{relative}: expected data-page={page_key!r}, found {parsed.body_page!r}")
-        if not any("site-navigation.js?v=20261105-unit-key4-name-1" in src for src in parsed.scripts):
+        if not any("site-navigation.js?v=20261215-nav-1" in src for src in parsed.scripts):
             errors.append(f"{relative}: missing discrete-page navigation reference")
         if relative in REQUIRED_PARENT_LINKS:
             expected_href, expected_label = REQUIRED_PARENT_LINKS[relative]

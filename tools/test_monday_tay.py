@@ -132,7 +132,7 @@ class MondayTayTests(unittest.TestCase):
             self.assertEqual(output.read_text(), "previous verified payload")
 
     def test_current_and_legacy_workbook_sheet_names(self):
-        for popcorn_name in ("Popcorn Details", "Popcorn Committments", "Popcorn Commitments"):
+        for popcorn_name in (None, "Popcorn Details", "Popcorn Committments", "Popcorn Commitments"):
             with self.subTest(sheet=popcorn_name), tempfile.TemporaryDirectory() as directory:
                 workbook = Workbook()
                 workbook.remove(workbook.active)
@@ -142,6 +142,8 @@ class MondayTayTests(unittest.TestCase):
                     ("CAC Schools", ["Item ID", "Item Name", "TAY", "Grades", "Scouting District"], ["3", "School", "1,200", "'KG-05", "Armadillo"]),
                     (popcorn_name, ["Item ID", "Item Name", "District", "2026 Commitment Status"], ["4", "Pack 123", "Armadillo", "Committed"]),
                 ):
+                    if name is None:
+                        continue
                     sheet = workbook.create_sheet(name)
                     for _ in range(3):
                         sheet.append(["metadata"])
@@ -152,6 +154,9 @@ class MondayTayTests(unittest.TestCase):
                 snapshot = refresh.build_snapshot_from_workbook(path)
                 refresh.apply_school_relation_flags(snapshot, {"3": True}, snapshot["generated_at"])
                 validate_snapshot(snapshot)
+                self.assertNotIn("popcorn", snapshot["boards"])
+                with self.assertRaisesRegex(ValueError, "Retired"):
+                    validate_snapshot({"boards": dict(snapshot["boards"], popcorn={})})
                 self.assertEqual(snapshot["boards"]["schools"]["rows"][0]["tay"], "1,200")
                 self.assertIs(snapshot["boards"]["schools"]["rows"][0]["unit_affiliated"], True)
                 self.assertEqual(snapshot["boards"]["prospects"]["rows"][0]["posted"], "Complete")

@@ -483,12 +483,6 @@ def build_doc():
             ["Hot prospects", fmt_num(boards["prospects"].get("items"))],
             ["Renewal rows", fmt_num(boards["renewals"].get("items"))],
             ["School rows", fmt_num(boards["schools"].get("items"))],
-            ["Popcorn units", fmt_num(boards.get("popcorn", {}).get("items"))],
-            [
-                "Popcorn committed",
-                f"{fmt_num(boards.get('popcorn', {}).get('committed'))} "
-                f"({fmt_pct(boards.get('popcorn', {}).get('participation_rate'))})",
-            ],
         ],
         [3000, 6360],
     )
@@ -503,7 +497,7 @@ def build_doc():
         [
             ["Ranger verified working copy", "Membership, unit health, district training rates, commissioner objectives, person-level training, and commissioner roster.", "`data/latest.json`"],
             ["CST comparison workbook", "Service Territory comparison metrics and Capitol Area Council comparison fields.", "`data/latest.json`"],
-            ["monday.com daily workbook", "Hot prospects, 2026 renewal status, schools, Total Available Youth, and Popcorn commitments/readiness.", "`data/monday-latest.json`"],
+            ["monday.com daily workbook", "Hot prospects, 2026 renewal status, schools, and Total Available Youth.", "`data/monday-latest.json`"],
             ["Same Ranger working copy", "Unit-level youth, health, growth, training, SYT, and commissioner-assignment detail by program.", "`data/unit-level-latest.*`"],
             ["New-youth joins workbooks", "New youth joins by district, unit and roster age, including zero joins and coverage review flags.", "`data/joins-latest.js`"],
             ["Service Areas board", "Authoritative Service Area hierarchy, Field Directors, district professionals, Volunteer Chairs, and District Commissioners.", "`data/latest.json`"],
@@ -602,7 +596,6 @@ def build_doc():
             ["Training", "District all-scouter training rates weighted by units."],
             ["Volunteers", "Councilwide value published on the Membership tab, calculated by the source workbook as the count of unique nonblank Member IDs in the Training roster. It is not district- or program-filterable."],
             ["Youth / TAY", "Council: council youth divided by raw school-row TAY. Program view: actual program youth divided by estimated grade/age-eligible school TAY."],
-            ["Popcorn Participation", "Units marked Committed divided by every unit row in the published Popcorn snapshot."],
         ],
         [2300, 7060],
     )
@@ -619,7 +612,7 @@ def build_doc():
             ["Unit Level Metrics", "Uses the direct unit_type field to rebuild youth, units, health, growth, training, SYT, and assignment rollups."],
             ["Training and SYT", "Uses each published person's direct unit_type field."],
             ["Prospects", "Uses Potential Unit Type(s); a multi-type prospect can appear in more than one program view."],
-            ["Renewal and Popcorn", "Parses program from standardized unit names; Posts are excluded from the published Popcorn population."],
+            ["Renewal", "Parses program from standardized unit names."],
             ["Units-Youth and CST", "Remain council-only except for source-native Pack/Troop connection fields."],
         ],
         [2600, 6760],
@@ -684,7 +677,6 @@ def build_doc():
             ["Troop Camping Readiness", "Which Troops are Gap, Fragile, Preferred Depth, or Unknown for IOLS-trained Scoutmaster/Assistant Scoutmaster depth, with Hazardous Weather filtered separately."],
             ["Recruitment Pipeline", "Where prospect, renewal, and school operating follow-up is concentrated."],
             ["Cub Scout Joins / Scouts BSA Joins", "New youth joins since September 1 by district, unit and roster age; includes zero joins and coverage review flags."],
-            ["Popcorn", "How unit commitments, goals, 2026 sales to date, onboarding, and training roll up from Service Area to District to Unit."],
             ["Unit Metrics", "How districts and unit sections compare across unit health, training, outdoor, advancement, and the current workbook retention metric."],
             ["Unit-Level Detail", "Which individual units and members drive program-specific youth, growth, training, SYT, health, assignment, BeAScout PIN status and freshness, PIN Last Updated, verified public BeAScout listing link (units without an authoritative PIN match display Link unavailable), overall Required PIN Details, separate status, contact, and meeting completion categories in Unit Profile, and Pack/Troop camping-readiness status."],
             ["Unit Key 4 Coverage", "Which units have current Unit Leader, Committee Chair, and COR/CUR coverage, which positions are missing, and how completion compares by unit type. Status offers All statuses, Complete, Missing 1, Missing 2, Missing 3, Missing 4, 1 or more expired SYTs, and 1 or more SYTs expiring within 90 days and combines with the other filters. Detail is organized in collapsible Service Area and District groups and shows SYT expiration beneath each holder. Dates due within 90 days are yellow and expired dates are red. Unit Key 4 Detail adds IH/Executive Officer from the same-day dated council roster, joined by authoritative Unit ID with effective and expiration dates covering the report date. MISSING is used for all four positions when no qualifying current holder is found in the available source; it does not prove an actual vacancy. Key 4 KPIs, Summary by Unit Type, hierarchy totals, completion rates, Status and Focus filters include all four roles. The summary includes Missing IH / Executive Officer, and Status includes Missing 4. IH holder names use First Name, Last Initial; no IH SYT eligibility conclusion is made. Either a current COR or CUR satisfies the third position."],
@@ -757,30 +749,6 @@ def build_doc():
         "monday.com rows can contain multiple district labels. A row is attached to a Service Area when any listed official district belongs to that Service Area. Rows with only non-official or blank district labels remain outside official district and Service Area rollups.",
     )
 
-    add_heading(doc, "Popcorn commitments hierarchy", 2)
-    add_body(
-        doc,
-        "The Popcorn page uses one drill-down hierarchy: Service Area > District > Unit. Service Areas and Districts start collapsed. Expanding a Service Area reveals its District rollups; expanding a District reveals the corresponding unit follow-up rows inline.",
-    )
-    add_table(
-        doc,
-        ["Popcorn measure", "How it is calculated or displayed"],
-        [
-            ["Participation", "Committed unit rows divided by all unit rows in the selected population."],
-            ["Committed goal", "Sum of 2026 goal values for committed units only."],
-            ["2026 Sales to Date", "Sum of traditional app plus online sales for committed units with data; coverage is shown."],
-            ["Sales / Goal", "Reported sales to date divided by all committed-unit goals; sales coverage is shown."],
-            ["Onboarded", "Committed units whose onboarding progress is 11/11."],
-            ["Unit trained", "Committed units marked trained in the Popcorn source."],
-            ["Unit follow-up", "Commitment, goal, sales, onboarding, training, kernel, kickoff, and last-update context shown beneath the District."],
-        ],
-        [2600, 6760],
-    )
-    add_callout(
-        doc,
-        "Public-data privacy",
-        "The published Popcorn rows intentionally exclude primary contact names, email addresses, and phone numbers. The normal scheduled source is the Popcorn Committments sheet in the daily monday.com workbook; the monday.com API is retained as a fallback.",
-    )
 
     add_heading(doc, "8. TAY And Membership Opportunity", 1)
     add_body(
@@ -913,13 +881,13 @@ def build_doc():
     )
     add_callout(
         doc,
-        "Service Area, TAY, and Popcorn interpretation",
-        "Official district charts exclude non-official monday.com labels. Service Area filters and district leadership use the run-specific Service Areas capture rather than workbook columns. Program TAY values are overlapping estimates and must not be added together. Popcorn participation counts all published unit rows in the denominator and only Committed rows in the numerator.",
+        "Service Area and TAY interpretation",
+        "Official district charts exclude non-official monday.com labels. Service Area filters and district leadership use the run-specific Service Areas capture rather than workbook columns. Program TAY values are overlapping estimates and must not be added together.",
     )
     add_callout(
         doc,
         "Public-data privacy",
-        "Popcorn contacts are excluded from public JSON. Across the Council Summary and Commissioner outputs, person names display as first name plus last initial, and publication stops if a covered full name remains.",
+        "Across the Council Summary and Commissioner outputs, person names display as first name plus last initial, and publication stops if a covered full name remains.",
     )
 
     add_heading(doc, "Appendix: Quick Formula Reference", 1)
@@ -940,7 +908,6 @@ def build_doc():
             ["Retention", "(Current members - members new in the prior 12 months) divided by same-month prior-year members; results above 100% are valid, and displayed values round to the nearest whole percent."],
             ["Camping readiness", "Pack BALOO and applicable Troop SM/ASM IOLS depth are classified as Gap, Fragile, Preferred Depth, or Unknown; Hazardous Weather Current/Gap is a separate filter."],
             ["Unit-Level camping readiness", "Pack/Troop Unit-Level Detail uses the same shared status; an unmatched Training-tab unit is Unknown rather than Gap."],
-            ["Popcorn Participation", "Committed Popcorn unit rows divided by all Popcorn unit rows."],
             ["Registered commissioners", "Unique normalized commissioner names."],
             ["Unit commissioners", "Unique normalized people with at least one Unit Commissioner role."],
             ["Connections (12 Mo.)", "Completed Commissioner Connection History rows in the 365 days ending on the report date, limited to official districts."],
