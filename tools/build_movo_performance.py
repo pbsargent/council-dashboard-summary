@@ -222,10 +222,14 @@ def build(tabs):
                         "History date, ordering, or deadline disagrees")
                 if len(row) <= i + 6 or not str(row[i + 6]).startswith("Page shows range"):
                     history.append([day.isoformat(), renewed])
-            endpoint = [observed_date.isoformat(), council[1]]
+            # File history can follow the outreach list while Summary uses the council tile.
+            endpoints = [council[1]]
+            if movo_file:
+                endpoints.append(audience[1])
             last = date.fromisoformat(history[-1][0]) if history else None
             if last == observed_date or ENDPOINT_MISSING_POLICY == "fail":
-                require(history and history[-1] == endpoint, f"{label} trend endpoint differs from Summary")
+                require(history and last == observed_date and history[-1][1] in endpoints,
+                        f"{label} trend endpoint differs from Summary and eligible outreach total")
             else:
                 require(ENDPOINT_MISSING_POLICY == "not_checkable"
                         or (last is not None and last == observed_date - timedelta(days=1)),
@@ -321,7 +325,11 @@ def validate_asset_text(text):
                 require(not row["history"] or date.fromisoformat(row["history"][-1][0]) < end.astimezone(CENTRAL).date(),
                         "Published history endpoint differs")
             else:
-                require(row["history"][-1] == [end.astimezone(CENTRAL).date().isoformat(), council[1]],
+                endpoints = [council[1]]
+                if payload.get("source_kind") == "movo_file":
+                    endpoints.append(audience[1])
+                require(row["history"] and row["history"][-1][0] == end.astimezone(CENTRAL).date().isoformat()
+                        and row["history"][-1][1] in endpoints,
                         "Published history endpoint differs")
     for row in cohorts:
         last_day = None

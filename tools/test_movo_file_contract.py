@@ -183,6 +183,26 @@ class PerformanceFileTests(unittest.TestCase):
         tables=self.fixture(True);tables['About'][4][1]+='; note moved elsewhere'
         with self.assertRaisesRegex(ValueError,'observation window'):self.build(tables)
 
+    def test_file_history_can_match_outreach_but_not_an_unrelated_total(self):
+        for file_mode in (True, False):
+            tables = self.fixture(file_mode)
+            for i in (1, 3):
+                tables['Summary'][i][2] += 1
+            if not file_mode:
+                with self.assertRaisesRegex(ValueError, 'trend endpoint'):
+                    self.build(tables)
+                continue
+            data = self.build(tables)
+            row = data['cohorts'][0]
+            self.assertEqual((row['council'][1], row['audience'][1], row['history'][-1][1]), (3, 2, 2))
+            tables['Daily history'][2][3] = 1
+            with self.assertRaisesRegex(ValueError, 'trend endpoint'):
+                self.build(tables)
+            import build_movo_performance as reader
+            row['history'][-1][1] = 1
+            with self.assertRaisesRegex(ValueError, 'history endpoint'):
+                reader.validate_asset_text(reader.render_asset(data))
+
     def test_approved_previous_day_history_is_explicit_but_older_refuses(self):
         tables = self.fixture(True)
         tables['Daily history'][2] = ['2026-11-22', 8, .1, 1, 0, 0, '', None, '2026-11-22', 39, 0, 0, 0, 0, '']

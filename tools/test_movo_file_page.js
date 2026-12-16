@@ -34,3 +34,7 @@ assert.match(text(nodes['performance-programs']), /Not stated/);
 assert.match(text(nodes['performance-trend']), /Not stated.*Not checkable/);
 assert.equal(nodes.performance.hidden, false);
 console.log('Movo file missing-value rendering, distinct clocks, cohort switch and history disclosure passed.');
+
+source.cohorts[0].history = [['2026-11-23', 2]];
+nodes['performance-cohort'].handlers.change();
+assert.match(text(nodes['performance-trend']), /latest history count matches the outreach list/);

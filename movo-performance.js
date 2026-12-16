@@ -54,10 +54,10 @@
     const wrap = element('div');
     wrap.className = 'table-wrap';
     wrap.tabIndex = 0;
-    wrap.setAttribute('aria-label', `${label(cohort.label)} council-wide trend`);
+    wrap.setAttribute('aria-label', `${label(cohort.label)} reported renewal history`);
     const table = element('table');
     const row = table.createTHead().insertRow();
-    row.append(...['Date', 'Council-wide renewed', 'Progress'].map(title => {
+    row.append(...['Date', 'Daily history renewed', 'Share of council total due'].map(title => {
       const cell = element('th', title);
       cell.scope = 'col';
       return cell;
@@ -72,7 +72,13 @@
       return [date, rate(total, renewed), meter];
     }));
     wrap.append(table);
-    group.append(element('h4', label(cohort.label)), wrap);
+    group.append(element('h4', label(cohort.label)));
+    const [day, count] = cohort.history[cohort.history.length - 1];
+    if (source.source_kind === 'movo_file' && day === source.observed_end.slice(0, 10) &&
+        count !== null && count === cohort.audience[1] && count !== cohort.council[1]) {
+      group.append(element('p', 'The latest history count matches the outreach list. The council tile includes renewals outside that list.'));
+    }
+    group.append(wrap);
     return group;
   }
   function renderBreakdowns(cohort) {
